@@ -1,49 +1,44 @@
 const AssessmentQuestion = require("../models/AssessmentQuestion");
-const Goal = require("../models/Goal"); // 👈 NEW
+const Goal = require("../models/Goal");
 const callLLM = require("../services/llm.service");
 const extractJSON = require("../utils/jsonExtractor");
 
 exports.generateQuestions = async (req, res) => {
   try {
-    // 1️⃣ Fetch goal from DB
     const goal = await Goal.findById(req.params.goalId);
 
     if (!goal) {
       return res.status(404).json({ error: "Goal not found" });
     }
 
-    // 2️⃣ Dynamic prompt based on USER GOAL
     const prompt = `
-You are an AI assessment agent.
+You are an AI diagnostic assessment agent.
 
-User Profile & Constraints:
+User Goal & Time Constraint:
 - Topic: "${goal.title}"
-- Final Goal: "${goal.finalGoal || 'General Knowledge'}"
+- Final Goal: "${goal.finalGoal || "General Mastery"}"
 - Time Available: ${goal.days} days, ${goal.dailyHours} hours/day.
 
 Your task:
-Generate 5 assessment questions tailored specifically to their goal and strict timeline constraint.
+Generate 4 short, easy-to-answer questions tailored to "${goal.title}" (${goal.finalGoal || "General Mastery"}) so we know:
+1. Their current experience level
+2. Which specific topics they ALREADY know / their strong points (so we don't waste time repeating them)
+3. Their WEAK points or topics they struggle with (so we focus extra time there)
+4. How they prefer to prepare (e.g., coding drills, concepts & output questions, mini-projects)
 
-VERY IMPORTANT RULES (follow strictly):
-- Return ONLY valid JSON
-- JSON must start with [ and end with ]
-- ALL values must be STRINGS
-- Question text MUST be inside double quotes
-- Question type MUST be inside double quotes
-- Do NOT omit quotes
-- Do NOT add explanations or extra text
+For each question, also include 3 short, topic-relevant "quickOptions" the user can click in one tap if they don't want to type.
 
-Allowed question types (as strings):
-"yes_no"
-"low_medium_high"
-"beginner_intermediate_advanced"
-"interview_project_college"
+STRICT RULES:
+- Return ONLY a valid JSON array starting with [ and ending with ]
+- Each item must have: "question" (string), "type" (string), and "quickOptions" (array of 3 short strings)
+- Keep questions short, friendly, and specific to "${goal.title}"
 
-STRICT FORMAT (exactly like this):
+FORMAT:
 [
   {
-    "question": "Do you know Python?",
-    "type": "yes_no"
+    "question": "Which ${goal.title} topics are you already comfortable with (your strong points)?",
+    "type": "strong_points",
+    "quickOptions": ["Only basics", "Core fundamentals", "Most topics except advanced"]
   }
 ]
 `;
@@ -52,31 +47,47 @@ STRICT FORMAT (exactly like this):
     try {
       const output = await callLLM(prompt);
       questions = extractJSON(output);
+      if (!Array.isArray(questions) || questions.length === 0) {
+        throw new Error("Invalid question list returned");
+      }
     } catch (err) {
-      // 🔁 SAFE FALLBACK — handles API failures (rate limit, 503) and JSON parse errors
       console.warn("Question LLM failed, using fallback questions:", err.message);
       questions = [
-        { question: `Have you studied ${goal.title} before?`, type: "yes_no" },
-        { question: "How would you rate your current skill level?", type: "beginner_intermediate_advanced" },
-        { question: "How comfortable are you with math or logic?", type: "low_medium_high" },
-        { question: "Do you prefer learning through theory or hands-on practice?", type: "yes_no" },
-        { question: "What is your learning goal?", type: "interview_project_college" }
+        {
+          question: `What is your current experience level with ${goal.title}?`,
+          type: "level",
+          quickOptions: ["Complete beginner", "Know the basics", "Intermediate, need polish"]
+        },
+        {
+          question: `Which ${goal.title} topics do you already know well (strong points)?`,
+          type: "strong_points",
+          quickOptions: ["None yet", "Basic syntax & fundamentals", "Core concepts, need interview prep"]
+        },
+        {
+          question: `Which ${goal.title} topics are your weak points or confuse you most?`,
+          type: "weak_points",
+          quickOptions: ["Everything is new", "Problem-solving & edge cases", "Advanced / tricky concepts"]
+        },
+        {
+          question: `How do you want to spend most of your ${goal.dailyHours} hrs/day?`,
+          type: "learning_style",
+          quickOptions: ["Hands-on coding & problems", "Mix of concepts + practice", "Mock questions & debugging"]
+        }
       ];
     }
 
-    // 4️⃣ Replace old questions for this goal
     await AssessmentQuestion.deleteMany({ goalId: req.params.goalId });
 
     const saved = await AssessmentQuestion.insertMany(
-      questions.map(q => ({
+      questions.slice(0, 4).map((q) => ({
         goalId: req.params.goalId,
         question: q.question,
-        type: q.type
+        type: q.type || "text",
+        quickOptions: Array.isArray(q.quickOptions) ? q.quickOptions.slice(0, 3) : []
       }))
     );
 
     res.json(saved);
-
   } catch (error) {
     console.error("Question Agent Error:", error);
     res.status(500).json({ error: "Failed to generate assessment questions" });

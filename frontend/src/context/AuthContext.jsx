@@ -1,15 +1,22 @@
-import { createContext, useState, useEffect } from "react";
+import { createContext, useState } from "react";
 import { login as loginAPI, register as registerAPI } from "../api/auth";
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const AuthContext = createContext();
 
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
+function readStoredUser() {
+  const storedUser = localStorage.getItem("userInfo");
+  if (!storedUser) return null;
+  try {
+    return JSON.parse(storedUser);
+  } catch {
+    localStorage.removeItem("userInfo");
+    return null;
+  }
+}
 
-  useEffect(() => {
-    const storedUser = localStorage.getItem("userInfo");
-    if (storedUser) setUser(JSON.parse(storedUser));
-  }, []);
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(readStoredUser);
 
   const login = async (email, password) => {
     const { data } = await loginAPI(email, password);

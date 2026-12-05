@@ -40,33 +40,150 @@
 .goal-card-mini h3 {
   font-size: 20px;
   color: white;
-  margin-bottom: 12px;
+  margin-bottom: 6px;
   text-transform: capitalize;
+}
+
+.goal-sub {
+  font-size: 13px;
+  color: #9ca3af;
+  margin-bottom: 10px;
 }
 
 .goal-detail {
   font-size: 14px;
   color: #c084fc;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
   font-weight: 500;
+}
+
+.profile-progress-wrap {
+  margin-bottom: 18px;
+}
+
+.profile-progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #d1d5db;
+  margin-bottom: 6px;
+}
+
+.profile-progress-bar {
+  height: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.profile-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3b82f6, #10b981);
+  transition: width 0.25s ease;
+}
+
+.profile-checklist {
+  margin-bottom: 18px;
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.profile-day-block {
+  margin-bottom: 14px;
+}
+
+.profile-day-block:last-child {
+  margin-bottom: 0;
+}
+
+.profile-day-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #60a5fa;
+  margin-bottom: 8px;
+}
+
+.profile-hour-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #d1d5db;
+  line-height: 1.45;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+
+.profile-hour-item input {
+  margin-top: 3px;
+  accent-color: #10b981;
+  cursor: pointer;
+}
+
+.hour-done {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+
+.empty-tasks-note {
+  font-size: 13px;
+  color: #9ca3af;
+}
+
+.goal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.goal-secondary-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .view-btn {
   width: 100%;
-  padding: 12px;
+  padding: 11px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.1);
   color: white;
   border-radius: 12px;
   font-weight: 600;
+  font-size: 13.5px;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
+}
+
+.view-btn.primary-start {
+  background: linear-gradient(135deg, rgba(192, 132, 252, 0.25), rgba(59, 130, 246, 0.25));
+  border-color: rgba(192, 132, 252, 0.5);
+}
+
+.view-btn.icon-btn {
+  width: auto;
+  padding: 11px 14px;
 }
 
 .view-btn:hover {
-  background: rgba(192, 132, 252, 0.15);
+  background: rgba(192, 132, 252, 0.18);
   border-color: #c084fc;
-  transform: translateY(-2px);
+  transform: translateY(-1px);
+}
+
+.view-btn.danger:hover {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: #ef4444;
+}
+
+.profile-loading {
+  text-align: center;
+  color: #c084fc;
+  font-size: 18px;
+  margin-top: 60px;
 }
 
 .no-goals {

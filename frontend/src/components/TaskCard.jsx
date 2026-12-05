@@ -1,8 +1,13 @@
-function TaskCard({ task, onToggle, isSaved }) {
+function TaskCard({ task, onToggle, readOnly = false }) {
   return (
     <div style={styles.card}>
       <div style={styles.header}>
         <span style={styles.day}>Day {task.day}</span>
+        {task.subtasks?.length > 0 && (
+          <span style={styles.dayProgress}>
+            {task.subtasks.filter((st) => st.completed).length}/{task.subtasks.length} done
+          </span>
+        )}
       </div>
 
       <h3 style={styles.title}>{task.title}</h3>
@@ -14,22 +19,23 @@ function TaskCard({ task, onToggle, isSaved }) {
               key={st._id} 
               style={{
                 ...styles.subtask,
-                opacity: (isSaved && st.completed) ? 0.6 : 1,
-                borderLeftColor: (isSaved && st.completed) ? "#10b981" : "#3b82f6"
+                opacity: st.completed ? 0.65 : 1,
+                borderLeftColor: st.completed ? "#10b981" : "#3b82f6"
               }}
             >
-              {isSaved && (
+              {!readOnly && (
                 <input 
                   type="checkbox" 
-                  checked={st.completed}
+                  checked={Boolean(st.completed)}
                   onChange={() => onToggle(task._id, st._id)}
                   style={styles.checkbox}
+                  aria-label={`Mark ${st.hour} complete`}
                 />
               )}
               <span style={styles.hourBadge}>{st.hour}</span>
               <span style={{
                 ...styles.activity,
-                textDecoration: (isSaved && st.completed) ? "line-through" : "none"
+                textDecoration: st.completed ? "line-through" : "none"
               }}>
                 {st.activity}
               </span>
@@ -65,6 +71,11 @@ const styles = {
     color: "#60a5fa",
     textTransform: "uppercase",
     letterSpacing: "1px"
+  },
+  dayProgress: {
+    fontSize: "12px",
+    fontWeight: "600",
+    color: "#9ca3af"
   },
   title: {
     fontSize: "22px",

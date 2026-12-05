@@ -10,6 +10,7 @@ function GoalForm() {
   const [days, setDays] = useState(7);
   const [dailyHours, setDailyHours] = useState(3);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
   const navigate = useNavigate();
   const [placeholder1, setPlaceholder1] = useState("e.g., Machine Learning");
   const [placeholder2, setPlaceholder2] = useState("e.g., Pass my biology exam");
@@ -47,32 +48,59 @@ function GoalForm() {
   }, [step]);
 
   const nextStep = () => {
-    if (step === 1 && !goal.trim()) return alert("Please enter a topic to master.");
+    setErrorMsg("");
+    if (step === 1 && !goal.trim()) {
+      setErrorMsg("Please enter a topic to master.");
+      return;
+    }
     setStep(step + 1);
   };
 
-  const prevStep = () => setStep(step - 1);
+  const prevStep = () => {
+    setErrorMsg("");
+    setStep(step - 1);
+  };
 
   const submitHandler = async () => {
+    setErrorMsg("");
+    const parsedDays = Number(days);
+    const parsedHours = Number(dailyHours);
+    if (!Number.isFinite(parsedDays) || parsedDays < 1 || parsedDays > 90) {
+      setErrorMsg("Days must be between 1 and 90.");
+      return;
+    }
+    if (!Number.isFinite(parsedHours) || parsedHours < 1 || parsedHours > 16) {
+      setErrorMsg("Hours per day must be between 1 and 16.");
+      return;
+    }
+
     try {
       setLoading(true);
 
       const res = await createGoal({
-        title: goal,
-        days: Number(days),
-        dailyHours: Number(dailyHours),
-        finalGoal: finalGoal
+        title: goal.trim(),
+        days: parsedDays,
+        dailyHours: parsedHours,
+        finalGoal: finalGoal.trim()
       });
 
       localStorage.setItem("goalId", res.data._id);
-      localStorage.setItem("goal", goal);
+      localStorage.setItem("goal", goal.trim());
 
       navigate("/assessment");
     } catch (err) {
       console.error("Failed to create goal", err);
-      alert("Something went wrong");
+      setErrorMsg(err.response?.data?.error || "Could not start roadmap. Is the server running?");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Enter" && !loading) {
+      e.preventDefault();
+      if (step < 3) nextStep();
+      else submitHandler();
     }
   };
 
@@ -97,7 +125,8 @@ function GoalForm() {
                 className="goal-input"
                 placeholder={placeholder1}
                 value={goal}
-                onChange={(e) => setGoal(e.target.value)}
+                onChange={(e) => { setGoal(e.target.value); setErrorMsg(""); }}
+                onKeyDown={handleKeyDown}
                 autoFocus
               />
             </div>
@@ -106,12 +135,25 @@ function GoalForm() {
           {step === 2 && (
             <div className="final-goal-wrapper fade-in">
               <input
-                className="goal-input"
+                className="goal-input small"
                 placeholder={placeholder2}
                 value={finalGoal}
                 onChange={(e) => setFinalGoal(e.target.value)}
+                onKeyDown={handleKeyDown}
                 autoFocus
               />
+              <div className="suggestion-chips">
+                {["SDE Fresher Interview", "Build a Real Project", "College Exam", "Core Mastery"].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className="chip"
+                    onClick={() => setFinalGoal(preset)}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
@@ -122,9 +164,11 @@ function GoalForm() {
                 <input 
                   type="number" 
                   min="1"
+                  max="90"
                   className="goal-input small" 
                   value={days} 
-                  onChange={(e) => setDays(e.target.value)} 
+                  onChange={(e) => { setDays(e.target.value); setErrorMsg(""); }}
+                  onKeyDown={handleKeyDown}
                 />
               </div>
               <div className="input-group">
@@ -132,15 +176,22 @@ function GoalForm() {
                 <input 
                   type="number" 
                   min="1"
-                  max="24"
+                  max="16"
                   className="goal-input small" 
                   value={dailyHours} 
-                  onChange={(e) => setDailyHours(e.target.value)} 
+                  onChange={(e) => { setDailyHours(e.target.value); setErrorMsg(""); }}
+                  onKeyDown={handleKeyDown}
                 />
               </div>
             </div>
           )}
         </div>
+
+        {errorMsg && (
+          <p style={{ color: "#f87171", fontSize: "14px", marginTop: "14px", textAlign: "center" }}>
+            {errorMsg}
+          </p>
+        )}
 
         <div className="wizard-controls">
           {step > 1 && (

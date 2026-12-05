@@ -6,6 +6,9 @@ const schema = new mongoose.Schema({
   mathStrength: String,
   learningStyle: String,
   goalType: String,
+  knownTopics: String,
+  strongPoints: String,
+  weakPoints: String,
   backgroundSummary: String
 });
 

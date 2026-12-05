@@ -3,10 +3,16 @@ function extractJSON(text) {
     throw new Error("LLM response is not a string");
   }
 
-  const startObj = text.indexOf("{");
-  const startArr = text.indexOf("[");
-  const endObj = text.lastIndexOf("}");
-  const endArr = text.lastIndexOf("]");
+  // Strip optional markdown code fences before scanning for JSON boundaries
+  const cleaned = text
+    .replace(/^\s*```(?:json)?\s*/i, "")
+    .replace(/\s*```\s*$/i, "")
+    .trim();
+
+  const startObj = cleaned.indexOf("{");
+  const startArr = cleaned.indexOf("[");
+  const endObj = cleaned.lastIndexOf("}");
+  const endArr = cleaned.lastIndexOf("]");
 
   let start = -1;
   let end = -1;
@@ -19,11 +25,11 @@ function extractJSON(text) {
     end = endObj;
   }
 
-  if (start === -1 || end === -1) {
+  if (start === -1 || end === -1 || end < start) {
     throw new Error("No JSON object or array found");
   }
 
-  const jsonString = text.slice(start, end + 1);
+  const jsonString = cleaned.slice(start, end + 1);
 
   try {
     return JSON.parse(jsonString);

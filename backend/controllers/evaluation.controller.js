@@ -4,7 +4,7 @@ const extractJSON = require("../utils/jsonExtractor");
 
 exports.evaluateAnswers = async (req, res) => {
   try {
-    const answers = JSON.stringify(req.body.answers);
+    const answers = JSON.stringify(req.body.answers || {});
 
     const prompt = `
 You are an AI evaluator agent.
@@ -13,12 +13,11 @@ User answers:
 ${answers}
 
 Your task:
-Infer the user's profile.
+Extract the user's skill profile, known topics, strong points, and weak points.
 
 Rules (VERY IMPORTANT):
 - Return ONLY valid JSON
-- No explanation
-- No markdown
+- No explanation, no markdown
 - JSON must start with { and end with }
 
 Required format:
@@ -27,7 +26,10 @@ Required format:
   "mathStrength": "low | medium | high",
   "learningStyle": "theory | practical",
   "goalType": "interview | project | college",
-  "backgroundSummary": "A concise 1-sentence summary of what the user already knows (e.g., 'User already knows C++, OOP, and DSA, but is new to JS')"
+  "knownTopics": "Comma-separated topics the user already knows (or 'None specified')",
+  "strongPoints": "Comma-separated strong areas the user is confident in (or 'None specified')",
+  "weakPoints": "Comma-separated weak areas or gaps to prioritize (or 'Core fundamentals')",
+  "backgroundSummary": "A concise 1-sentence summary of what the user already knows and what they need to improve"
 }
 `;
 
@@ -37,24 +39,26 @@ Required format:
       const output = await callLLM(prompt);
       profile = extractJSON(output);
     } catch (err) {
-      // 🔁 FALLBACK — handles both API failures (rate limits, network) and JSON parse errors
       console.warn("Evaluation LLM failed, using fallback profile:", err.message);
       profile = {
         level: "beginner",
-        mathStrength: "low",
+        mathStrength: "medium",
         learningStyle: "practical",
-        goalType: "college",
-        backgroundSummary: "Absolute beginner with no prior experience specified."
+        goalType: "interview",
+        knownTopics: "None specified",
+        strongPoints: "None specified",
+        weakPoints: "Core fundamentals and practical problem solving",
+        backgroundSummary: "Starting from fundamentals with a focus on practical mastery."
       };
     }
 
-    const saved = await UserProfile.create({
-      goalId: req.params.goalId,
-      ...profile
-    });
+    const saved = await UserProfile.findOneAndUpdate(
+      { goalId: req.params.goalId },
+      { goalId: req.params.goalId, ...profile },
+      { upsert: true, new: true }
+    );
 
     res.json(saved);
-
   } catch (error) {
     console.error("Evaluation Agent Error:", error);
     res.status(500).json({

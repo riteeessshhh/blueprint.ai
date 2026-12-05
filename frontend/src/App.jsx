@@ -8,6 +8,7 @@ import Navbar from "./components/Navbar";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Profile from "./pages/Profile";
+import SharedRoadmap from "./pages/SharedRoadmap";
 
 function App() {
   return (
@@ -22,6 +23,7 @@ function App() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/assessment" element={<Assessment />} />
+            <Route path="/roadmap/:goalId" element={<SharedRoadmap />} />
           </Routes>
         </BrowserRouter>
       </div>

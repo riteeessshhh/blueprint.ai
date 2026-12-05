@@ -3,9 +3,10 @@ const UserProfile = require("../models/UserProfile");
 const Goal = require("../models/Goal");
 const callLLM = require("../services/llm.service");
 const extractJSON = require("../utils/jsonExtractor");
+const { buildStrategy } = require("./strategy.controller");
 
 /* ---------- helper: normalize plan ---------- */
-function normalizePlan(plan) {
+function normalizePlan(plan, startDay = 1) {
   return plan.map((item, index) => {
     let day = item.day;
 
@@ -14,18 +15,27 @@ function normalizePlan(plan) {
       day = day.toString();
     }
 
-    if (typeof day !== "string") {
-      day = `${index + 1}`;
+    if (typeof day !== "string" || !day.trim()) {
+      day = `${startDay + index}`;
     }
 
+    const rawSubtasks = Array.isArray(item.subtasks) ? item.subtasks : [];
+    const subtasks = rawSubtasks.map((st, sIdx) => ({
+      hour: st.hour || `Hour ${sIdx + 1}`,
+      activity: st.activity || "Complete focused hands-on practice.",
+      completed: Boolean(st.completed)
+    }));
+
     return {
-      title: item.title || `Task ${index + 1}`,
+      title: item.title || `Day ${day} Milestone`,
       day,
       status: "pending",
-      subtasks: item.subtasks || []
+      subtasks
     };
   });
 }
+
+exports.normalizePlan = normalizePlan;
 
 exports.generatePlan = async (req, res) => {
   try {
@@ -45,26 +55,35 @@ exports.generatePlan = async (req, res) => {
     if (!forceRegenerate) {
       const existingTasks = await Task.find({ goalId });
       if (existingTasks.length > 0) {
-        existingTasks.sort((a, b) => parseInt(a.day) - parseInt(b.day));
+        existingTasks.sort((a, b) => parseInt(a.day, 10) - parseInt(b.day, 10));
         return res.json(existingTasks);
       }
     }
 
     /* 2️⃣ dynamic + strict prompt */
-    const totalHours = goal.days * goal.dailyHours;
+    const daysCount = Math.max(1, parseInt(goal.days, 10) || 7);
+    const hoursPerDay = Math.max(1, parseInt(goal.dailyHours, 10) || 2);
+    const totalHours = daysCount * hoursPerDay;
+    const strategy = buildStrategy(profile);
 
     const prompt = `You are a world-class curriculum architect. Your roadmaps are legendary for being so specific that a student can follow them blindfolded and still make progress.
 
 ═══════════════════════════════════════
-STUDENT PROFILE
+STUDENT PROFILE & TEACHING STRATEGY
 ═══════════════════════════════════════
 • Topic: "${goal.title}"
 • Final Goal: "${goal.finalGoal || 'General mastery'}"
-• Schedule: ${goal.days} days × ${goal.dailyHours} hours/day = ${totalHours} total hours
+• Schedule: ${daysCount} days × ${hoursPerDay} hours/day = ${totalHours} total hours
 • Skill Level: ${profile.level}
 • Learning Style: ${profile.learningStyle}
+• Topics Already Known: "${profile.knownTopics || 'None specified'}"
+• Strong Points: "${profile.strongPoints || 'None specified'}"
+• Weak Points / Gaps to Prioritize: "${profile.weakPoints || 'Core fundamentals'}"
 • Background: "${profile.backgroundSummary || 'Complete beginner, no prior knowledge'}"
 • Custom Instructions: "${goal.additionalInstructions || 'None'}"
+• Strategy Approach: ${strategy.approach} (if intuitive-first, avoid heavy math formulas and teach via intuition & examples)
+• Strategy Depth: ${strategy.depth} (if slow, break concepts into smaller steps; if fast, move quickly past basics)
+• Strategy Focus: ${strategy.focus} (if hands-on, prioritize building & coding; if conceptual, include deeper mental models & interview prep)
 
 ═══════════════════════════════════════
 QUALITY RULES (MANDATORY)
@@ -96,13 +115,13 @@ These are BANNED phrases. If you use any of them, the response is a failure:
 The student's time is precious. Maximize DOING the actual skill. Documentation should never be the main activity of any hour.
 
 RULE 3 — PROGRESSIVE DIFFICULTY WITH CLEAR MILESTONES
-• Days 1–${Math.max(1, Math.ceil(goal.days * 0.3))}: Foundation — core concepts with guided exercises
-• Days ${Math.max(2, Math.ceil(goal.days * 0.3) + 1)}–${Math.max(3, Math.ceil(goal.days * 0.7))}: Application — mini-projects, real scenarios, increasing independence
-• Days ${Math.max(4, Math.ceil(goal.days * 0.7) + 1)}–${goal.days}: Mastery — capstone project, simulated challenges, or real-world application tied to the Final Goal
+• Days 1–${Math.max(1, Math.ceil(daysCount * 0.3))}: Foundation & Weak-Point Repair — core concepts and targeted fixes for weak points
+• Days ${Math.min(daysCount, Math.max(1, Math.ceil(daysCount * 0.3) + 1))}–${Math.min(daysCount, Math.max(2, Math.ceil(daysCount * 0.7)))}: Application — real scenarios, problem-solving, increasing independence
+• Days ${Math.min(daysCount, Math.max(2, Math.ceil(daysCount * 0.7) + 1))}–${daysCount}: Mastery — capstone, mock challenges, or timed drills tied directly to "${goal.finalGoal || goal.title}"
 Each day's title should reflect a SPECIFIC milestone achieved that day, not a generic topic name.
 
-RULE 4 — RESPECT PRIOR KNOWLEDGE
-If the student already knows something, skip it or bridge it in 15 minutes max. Never waste a full hour on something they already understand.
+RULE 4 — RESPECT STRONG POINTS & TARGET WEAK POINTS
+Do NOT waste full hours teaching topics listed under "Topics Already Known" or "Strong Points" — at most a 10-minute warm-up or combine them into harder scenarios. Dedicate the bulk of the hours to fixing "Weak Points" and preparing specifically for "${goal.finalGoal || goal.title}".
 
 RULE 5 — NO HALLUCINATIONS
 Only recommend tools, platforms, resources, and techniques that actually exist and are directly relevant to "${goal.title}". Never suggest tools from a different domain.
@@ -111,18 +130,18 @@ RULE 6 — EACH HOUR IS DIFFERENT
 No two hours across the entire roadmap should feel similar. Vary the format: build something, watch+implement, solve targeted problems, teach-back exercise, timed challenge, analyze examples, create from memory, etc.
 
 RULE 7 — START DOING FROM HOUR 1
-The student should be DOING the skill by the very first hour. No spending entire days on setup, planning, or theory before touching the actual skill. If the topic is cooking, they should be cooking in Hour 1. If it's guitar, they should be playing notes in Hour 1. If it's coding, they should be writing code in Hour 1. Weave theory INTO practice, never before it.
+The student should be DOING the skill by the very first hour. No spending entire days on setup, planning, or theory before touching the actual skill. Weave theory INTO practice, never before it.
 
-RULE 8 — BE SPECIFIC ABOUT WHAT TO CREATE
-If the final goal involves creating something (a dinner, an app, a song), name the EXACT things the student will create. Don't say "prepare a 3-course dinner" — say "Appetizer: Caprese Salad, Main: Spaghetti Carbonara, Dessert: Panna Cotta." Specificity is everything.
+RULE 8 — BE SPECIFIC ABOUT WHAT TO CREATE OR SOLVE
+Name the exact problems, mini-builds, output questions, or drills to complete in each hour.
 
 ═══════════════════════════════════════
 OUTPUT FORMAT (STRICT JSON)
 ═══════════════════════════════════════
 Return ONLY a valid JSON array. No markdown, no explanation, no text before or after.
-• Exactly ${goal.days} objects (one per day)
-• Exactly ${goal.dailyHours} subtasks per day
-• Each subtask has "hour" (e.g. "Hour 1") and "activity" (detailed, actionable, 2-4 sentences)
+• Exactly ${daysCount} objects (one per day, numbered "1" to "${daysCount}")
+• Exactly ${hoursPerDay} subtasks per day ("Hour 1" to "Hour ${hoursPerDay}")
+• Each subtask has "hour" and "activity" (detailed, actionable, 2-4 sentences)
 
 [
   {
@@ -143,15 +162,13 @@ Return ONLY a valid JSON array. No markdown, no explanation, no text before or a
       plan = extractJSON(output);
     } catch (err) {
       console.error("LLM Parsing Failed. Using dynamic fallback plan.");
-      // 🔁 dynamic safe fallback so it matches requested days
-      const daysCount = parseInt(goal.days) || 7;
       plan = Array.from({ length: daysCount }).map((_, i) => ({
-        title: `Day ${i + 1} of ${goal.title}`,
+        title: `Day ${i + 1}: Core ${goal.title} Practice`,
         day: `${i + 1}`,
-        subtasks: [
-          { hour: "Hour 1", activity: "Review core concepts" },
-          { hour: "Hour 2", activity: "Practice exercises" }
-        ]
+        subtasks: Array.from({ length: hoursPerDay }).map((__, hIdx) => ({
+          hour: `Hour ${hIdx + 1}`,
+          activity: `Work through ${goal.title} exercises focused on ${profile.weakPoints || "core concepts"} and verify your output with working examples.`
+        }))
       }));
     }
 

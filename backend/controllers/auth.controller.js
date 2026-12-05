@@ -10,7 +10,12 @@ const generateToken = (id) => {
 // @desc    Register a new user
 // @route   POST /api/auth/register
 exports.registerUser = async (req, res) => {
-  const { email, password } = req.body;
+  const email = req.body.email?.trim().toLowerCase();
+  const password = req.body.password;
+
+  if (!email || !password || password.length < 6) {
+    return res.status(400).json({ message: "Valid email and password (min 6 chars) are required" });
+  }
 
   try {
     const userExists = await User.findOne({ email });
@@ -42,7 +47,12 @@ exports.registerUser = async (req, res) => {
 // @desc    Auth user & get token
 // @route   POST /api/auth/login
 exports.loginUser = async (req, res) => {
-  const { email, password } = req.body;
+  const email = req.body.email?.trim().toLowerCase();
+  const password = req.body.password;
+
+  if (!email || !password) {
+    return res.status(400).json({ message: "Email and password are required" });
+  }
 
   try {
     const user = await User.findOne({ email });

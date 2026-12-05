@@ -161,17 +161,19 @@
     }
 }
 
-/* Don't Know Chip */
+/* Quick Options & Don't Know Chips */
 .dk-chip-container {
     margin-top: 12px;
     display: flex;
-    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-start;
 }
 
 .dk-chip {
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    padding: 8px 16px;
+    padding: 8px 14px;
     border-radius: 20px;
     color: #9ca3af;
     font-size: 13px;
@@ -183,8 +185,9 @@
     gap: 6px;
 }
 
-.dk-chip:hover {
-    background: rgba(192, 132, 252, 0.15);
+.dk-chip:hover,
+.dk-chip.active {
+    background: rgba(192, 132, 252, 0.2);
     color: #ffffff;
     border-color: #c084fc;
     transform: translateY(-1px);

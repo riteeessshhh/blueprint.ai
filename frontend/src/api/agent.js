@@ -1,15 +1,19 @@
 import axios from "axios";
 
 const API = axios.create({
-  baseURL: "http://localhost:5000/api"
+  baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000/api"
 });
 
 API.interceptors.request.use((req) => {
   const userInfo = localStorage.getItem("userInfo");
   if (userInfo) {
-    const parsed = JSON.parse(userInfo);
-    if (parsed.token) {
-      req.headers.Authorization = `Bearer ${parsed.token}`;
+    try {
+      const parsed = JSON.parse(userInfo);
+      if (parsed.token) {
+        req.headers.Authorization = `Bearer ${parsed.token}`;
+      }
+    } catch {
+      localStorage.removeItem("userInfo");
     }
   }
   return req;
@@ -22,6 +26,8 @@ export const createGoal = (data) => API.post("/goal", data);
 export const getGoal = (goalId) => API.get(`/goal/${goalId}`);
 export const getUserGoals = () => API.get("/goals/user");
 export const updateGoal = (goalId, data) => API.put(`/goal/${goalId}`, data);
+export const deleteGoal = (goalId) => API.delete(`/goal/${goalId}`);
+export const getSharedRoadmap = (goalId) => API.get(`/roadmap/${goalId}`);
 
 export const toggleSubtask = (taskId, subtaskId) => API.put(`/tasks/${taskId}/subtasks/${subtaskId}/toggle`);
 
@@ -34,7 +40,8 @@ export const generatePlan = (goalId, regenerate = false) =>
 export const taskAction = (taskId, action) =>
   API.post(`/task/${taskId}`, { action });
 
-export const replan = (goalId) => API.post(`/replan/${goalId}`);
+export const replan = (goalId, remainingDays) =>
+  API.post(`/replan/${goalId}`, { remainingDays });
 
 
 /* ---------------- NEW: ASSESSMENT FLOW ---------------- */
